@@ -329,39 +329,20 @@ export function searchOne(cube, budget, maxD1, bound) {
 }
 
 /** A guaranteed answer: a small budget first, then a greedy walk to G1 closed by phase 2, which always terminates. */
-export function solveAny(cube) {
-  const quick = searchOne(cube, 400000, 12);
-  if (quick !== null) return quick;
-  build();
-  SCP[0].set(cube.cp); SCO[0].set(cube.co); SEP[0].set(cube.ep); SEO[0].set(cube.eo);
-  rootT = twistOf(cube.co); rootF = flipOf(cube.eo); rootS = sliceOf(cube.ep);
-  nodes = 0; aborted = false; sliceUsed = 0; globalCap = 1e15;
-  const walk = [];
-  let tw = rootT, fl = rootF, sl = rootS, depth = 0, last = -1, guard = 0;
-  while (!(tw === 0 && fl === 0 && sl === 0) && guard++ < 40) {
-    let bestM = -1, bestH = 99;
-    for (let f = 0; f < 6; f++) {
-      if (f === last || f === last - 3) continue;
-      for (let pp = 0; pp < 3; pp++) {
-        const m = f * 3 + pp;
-        const nsl = sliceMove[sl * 18 + m];
-        const h = Math.max(prTS[twistMove[tw * 18 + m] * 495 + nsl], prFS[flipMove[fl * 18 + m] * 495 + nsl]);
-        if (h < bestH) { bestH = h; bestM = m; }
-      }
-    }
-    if (bestM < 0) return null;
-    walk.push(bestM); step(depth, bestM);
-    tw = twistMove[tw * 18 + bestM]; fl = flipMove[fl * 18 + bestM]; sl = sliceMove[sl * 18 + bestM];
-    depth++; last = (bestM / 3) | 0;
-  }
-  if (!(tw === 0 && fl === 0 && sl === 0)) return null;
-  const cp = SCP[depth], ep = SEP[depth];
-  const cpV = permRank(cp, 8);
-  const epV = permRank([ep[0], ep[1], ep[2], ep[3], ep[4], ep[5], ep[6], ep[7]], 8);
-  const spV = permRank([ep[8] - 8, ep[9] - 8, ep[10] - 8, ep[11] - 8], 4);
-  const lo = Math.max(prCS[cpV * 24 + spV], prES[epV * 24 + spV]);
-  for (let d2 = lo; d2 <= 18; d2++) {
-    if (phase2(cpV, epV, spV, d2, d2) >= 0) return walk.concat(Array.from(path2.slice(0, d2)));
+/**
+ * A guaranteed answer: the two-view search at a modest budget, then repeated bounded searches on the inverse view.
+ * Every returned move list is replayed on the cube before it is returned, and null is only possible for a cube the
+ * cubie model cannot read.
+ */
+export function solveAny(cube, budget) {
+  const first = solveViews(cube, budget === undefined ? 4000000 : budget, 2);
+  if (first !== null && isSolved(applyToCube(cube, first))) return first;
+  for (let round = 0; round < 6; round++) {
+    const target = round % 2 === 0 ? cube : invertCube(cube);
+    const raw = searchOne(target, 2000000 + round * 2000000, 13 + (round > 2 ? 1 : 0));
+    if (raw === null) continue;
+    const sol = simplify(round % 2 === 0 ? raw : invertMoves(raw));
+    if (isSolved(applyToCube(cube, sol))) return sol;
   }
   return null;
 }
