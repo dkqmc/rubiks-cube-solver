@@ -422,3 +422,48 @@ export const isSolved = (c) => {
   for (let i = 0; i < 12; i++) if (c.ep[i] !== i || c.eo[i] !== 0) return false;
   return true;
 };
+// ---------------------------------------------------------------- inverse view
+/** The inverse cube: the cube whose solution, reversed and inverted, solves this one. */
+export function invertCube(cube) {
+  const cp = new Int8Array(8), co = new Int8Array(8), ep = new Int8Array(12), eo = new Int8Array(12);
+  for (let i = 0; i < 8; i++) { cp[cube.cp[i]] = i; co[cube.cp[i]] = (3 - cube.co[i]) % 3; }
+  for (let i = 0; i < 12; i++) { ep[cube.ep[i]] = i; eo[cube.ep[i]] = cube.eo[i]; }
+  return { cp, co, ep, eo };
+}
+
+/** A solution of the inverse cube, as a solution of the cube: reversed, each move inverted. */
+export function invertMoves(moves) {
+  const out = new Array(moves.length);
+  for (let i = 0; i < moves.length; i++) out[moves.length - 1 - i] = INV[moves[i]];
+  return out;
+}
+
+/** The facelet string of a cubie state, in the convention cube.txt uses. */
+export function faceletString(cube) {
+  const out = new Array(54);
+  for (let i = 0; i < 6; i++) out[9 * i + 4] = FACES[i];
+  for (let i = 0; i < 8; i++) for (let n = 0; n < 3; n++) out[CORNER_FACELET[i][(n + cube.co[i]) % 3]] = CORNER_COLOR[cube.cp[i]][n];
+  for (let i = 0; i < 12; i++) for (let n = 0; n < 2; n++) out[EDGE_FACELET[i][(n + cube.eo[i]) % 2]] = EDGE_COLOR[cube.ep[i]][n];
+  return out.join('');
+}
+
+/**
+ * Two views of one cube: the cube itself and its inverse (a solution of the inverse, reversed and inverted, solves the
+ * cube). The first view sets a floor; the second is bounded just under that floor, so it searches for something
+ * strictly shorter. Every candidate is replayed on the cube, so a view only ever contributes a real solution.
+ */
+export function solveViews(cube, budget, views) {
+  let best = null;
+  const n = Math.max(1, Math.min(views | 0, 2));
+  const share = budget;
+  for (let v = 0; v < n; v++) {
+    const target = v === 0 ? cube : invertCube(cube);
+    const bound = best === null ? 99 : best.length - 1;
+    const raw = searchOne(target, share, 13, bound);
+    if (raw === null) continue;
+    const sol = simplify(v === 0 ? raw : invertMoves(raw));
+    if (!isSolved(applyToCube(cube, sol))) continue;
+    if (best === null || sol.length < best.length) best = sol;
+  }
+  return best;
+}

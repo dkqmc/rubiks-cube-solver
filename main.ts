@@ -1,28 +1,31 @@
-// rubiks-cube-solver-01: a two-phase (Kociemba) solver. Every instance is answered: a quick two-phase solution is
-// found first as a floor, then a node-budgeted improvement pass replaces it with a shorter one. Work is bounded by
-// node counts, never by the clock, so two executions write the same bytes.
+// rubiks-cube-solver-01: a two-phase (Kociemba) solver.
+//
+// Two views of every cube are solved: the cube itself, then its inverse -- a solution of the inverse, reversed and
+// inverted, solves the cube -- with the second view bounded just under the first view's answer, so it only reports
+// something strictly shorter. Every candidate is replayed on the cubie model before it is written, and a cheap
+// fallback pass guarantees an answer even if both views come up empty.
+//
+// The search counts nodes, never the clock, so two executions write the same bytes.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseFacelets, searchOne, solveAny, simplify, moveName, applyToCube, isSolved } from './solver.mjs';
+import { parseFacelets, solveViews, solveAny, simplify, moveName, applyToCube, isSolved } from './solver.mjs';
 
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
-const BUDGET = 26000000;
+/** Node budget of each view, per instance. */
+const VIEW_BUDGET = 18000000;
 
 for (const id of readdirSync(I).sort()) {
-  const text = readFileSync(join(I, id, 'cube.txt'), 'utf8');
-  const cube = parseFacelets(text);
+  const cube = parseFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8'));
   let moves = null;
   if (cube !== null) {
-    const floor = solveAny(cube);
-    const better = searchOne(cube, BUDGET, 13);
-    const pick = better !== null && better.length < (floor === null ? 99 : floor.length) ? better : floor;
-    if (pick !== null) {
-      const sol = simplify(pick);
-      if (isSolved(applyToCube(cube, sol))) moves = sol;
-      else {
-        const fl = floor === null ? null : simplify(floor);
-        if (fl !== null && isSolved(applyToCube(cube, fl))) moves = fl;
+    const best = solveViews(cube, VIEW_BUDGET, 2);
+    if (best !== null && isSolved(applyToCube(cube, best))) moves = best;
+    else {
+      const floor = solveAny(cube);
+      if (floor !== null) {
+        const f = simplify(floor);
+        if (isSolved(applyToCube(cube, f))) moves = f;
       }
     }
   }
