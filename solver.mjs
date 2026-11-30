@@ -90,7 +90,7 @@ function permUnrank(r, n, out) {
   return out;
 }
 
-let twistMove, flipMove, sliceMove, cpMove, epMove, spMove, prTS, prFS, prCS, prES, ready = false;
+let twistMove, flipMove, sliceMove, cpMove, epMove, spMove, prTS, prFS, prCS, prES, prTF, ready = false;
 const M10 = [0, 1, 2, 9, 10, 11, 4, 7, 13, 16];
 
 function build() {
@@ -168,6 +168,7 @@ function build() {
   }
   prTS = buildPrun(N_TWIST, N_SLICE, twistMove, sliceMove, 18);
   prFS = buildPrun(N_FLIP, N_SLICE, flipMove, sliceMove, 18);
+  prTF = buildPrun(N_TWIST, N_FLIP, twistMove, flipMove, 18);
   prCS = buildPrun(N_PERM, N_SP, cpMove, spMove, 10);
   prES = buildPrun(N_PERM, N_SP, epMove, spMove, 10);
   ready = true;
@@ -296,8 +297,12 @@ function p1(tw, fl, sl, depth, togo, last) {
     return;
   }
   if (depth + 1 >= bestLen) return;
-  const ht = prTS[tw * 495 + sl], hf = prFS[fl * 495 + sl];
-  if ((ht > hf ? ht : hf) > togo) return;
+  let h = prTS[tw * 495 + sl];
+  const hf = prFS[fl * 495 + sl];
+  if (hf > h) h = hf;
+  const htf = prTF[tw * 2048 + fl];
+  if (htf > h) h = htf;
+  if (h > togo) return;
   const ab = tw * 18, bb = fl * 18, cb = sl * 18;
   const al = ALLOW[last + 1], an = ALLOWN[last + 1];
   for (let k = 0; k < an; k++) {
