@@ -13,7 +13,7 @@ import { parseFacelets, solveViews, solveAny, simplify, moveName, applyToCube, i
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 /** Node budget of each view, per instance. */
-const VIEW_BUDGET = 12000000;
+const VIEW_BUDGET = 36000000;
 
 for (const id of readdirSync(I).sort()) {
   const cube = parseFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8'));

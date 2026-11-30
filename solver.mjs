@@ -173,6 +173,23 @@ function build() {
   ready = true;
 }
 
+const MFACE = new Int8Array(18);
+for (let m = 0; m < 18; m++) MFACE[m] = (m / 3) | 0;
+const ALLOW = [], ALLOWN = new Int8Array(7);
+for (let last = -1; last < 6; last++) {
+  const a = new Int8Array(18).fill(-1);
+  let n = 0;
+  for (let f = 0; f < 6; f++) { if (f === last || f === last - 3) continue; for (let p = 0; p < 3; p++) a[n++] = f * 3 + p; }
+  ALLOW.push(a); ALLOWN[last + 1] = n;
+}
+const ALLOW10 = [], ALLOWN10 = new Int8Array(7);
+for (let last = -1; last < 6; last++) {
+  const a = new Int8Array(12).fill(-1);
+  let n = 0;
+  for (let k = 0; k < 10; k++) { const m = M10[k], f = (m / 3) | 0; if (f === last || f === last - 3) continue; a[n++] = m; }
+  ALLOW10.push(a); ALLOWN10[last + 1] = n;
+}
+
 const ALL18 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 function buildPrun(nA, nB, aMove, bMove, nMove) {
   const size = nA * nB;
@@ -218,36 +235,37 @@ function outOfBudget() {
 }
 
 /** Phase 2 from G1 coordinates: a solution of at most hi moves (deepest last), in path2; returns its depth or -1. */
+function p2dfs(a, b, c, d, last) {
+  if (sliceUsed >= sliceCap) { aborted = true; return false; }
+  if (nodes >= globalCap) { aborted = true; return false; }
+  sliceUsed++; nodes++; nP2++;
+  const a24 = (a << 4) + (a << 3), b24 = (b << 4) + (b << 3);
+  const hc = prCS[a24 + c], he = prES[b24 + c];
+  if ((hc > he ? hc : he) > d) return false;
+  if (d === 0) return a === 0 && b === 0 && c === 0;
+  const ab = a * 18, bb = b * 18, cb = c * 18;
+  const al = ALLOW10[last + 1], an = ALLOWN10[last + 1];
+  for (let k = 0; k < an; k++) {
+    const m = al[k];
+    const na = cpMove[ab + m], nb = epMove[bb + m], nc = spMove[cb + m];
+    path2[p2Used++] = m;
+    if (p2dfs(na, nb, nc, d - 1, MFACE[m])) return true;
+    p2Used--;
+    if (aborted) return false;
+  }
+  return false;
+}
 function phase2(cpV, epV, spV, lo, hi) {
-  const dfs = (a, b, c, d, last) => {
-    if (outOfBudget()) return false;
-    sliceUsed++; nodes++; nP2++;
-    const hc = prCS[a * 24 + c], he = prES[b * 24 + c];
-    if ((hc > he ? hc : he) > d) return false;
-    if (d === 0) return a === 0 && b === 0 && c === 0;
-    const ab = a * 18, bb = b * 18, cb = c * 18;
-    for (let k = 0; k < 10; k++) {
-      const m = M10[k], face = (m / 3) | 0;
-      if (face === last || face === last - 3) continue;
-      const na = cpMove[ab + m], nb = epMove[bb + m], nc = spMove[cb + m];
-      if (nb === 65535 || nc === 255) continue;
-      path2[p2Used++] = m;
-      if (dfs(na, nb, nc, d - 1, face)) return true;
-      p2Used--;
-      if (aborted) return false;
-    }
-    return false;
-  };
   for (let d = lo; d <= hi; d++) {
     p2Used = 0;
-    if (dfs(cpV, epV, spV, d, -1)) return d;
+    if (p2dfs(cpV, epV, spV, d, -1)) return d;
     if (aborted) return -1;
   }
   return -1;
 }
-
 function atG1(depth) {
   nLeaf++;
+  for (let d = 0; d < depth; d++) step(d, path1[d]);
   const cp = SCP[depth], ep = SEP[depth];
   const cpV = permRank(cp, 8);
   const epV = permRank([ep[0], ep[1], ep[2], ep[3], ep[4], ep[5], ep[6], ep[7]], 8);
@@ -264,15 +282,14 @@ function atG1(depth) {
 
 function step(depth, m) {
   const mv = MOVES[m];
-  const c0 = SCP[depth], o0 = SCO[depth], e0 = SEP[depth], q0 = SEO[depth];
-  const c1 = SCP[depth + 1], o1 = SCO[depth + 1], e1 = SEP[depth + 1], q1 = SEO[depth + 1];
-  const mcp = mv.cp, mco = mv.co, mep = mv.ep, meo = mv.eo;
-  for (let i = 0; i < 8; i++) { const s = mcp[i]; c1[i] = c0[s]; o1[i] = (o0[s] + mco[i]) % 3; }
-  for (let i = 0; i < 12; i++) { const s = mep[i]; e1[i] = e0[s]; q1[i] = (q0[s] + meo[i]) & 1; }
+  const c0 = SCP[depth], e0 = SEP[depth];
+  const c1 = SCP[depth + 1], e1 = SEP[depth + 1];
+  const mcp = mv.cp, mep = mv.ep;
+  for (let i = 0; i < 8; i++) c1[i] = c0[mcp[i]];
+  for (let i = 0; i < 12; i++) e1[i] = e0[mep[i]];
 }
-
 function p1(tw, fl, sl, depth, togo, last) {
-  if (outOfBudget()) return;
+  if (nodes >= globalCap) { aborted = true; return; }
   nodes++; nP1++;
   if (togo === 0) {
     if (tw === 0 && fl === 0 && sl === 0) atG1(depth);
@@ -281,15 +298,13 @@ function p1(tw, fl, sl, depth, togo, last) {
   if (depth + 1 >= bestLen) return;
   const ht = prTS[tw * 495 + sl], hf = prFS[fl * 495 + sl];
   if ((ht > hf ? ht : hf) > togo) return;
-  for (let f = 0; f < 6; f++) {
-    if (f === last || f === last - 3) continue;
-    for (let pp = 0; pp < 3; pp++) {
-      const m = f * 3 + pp;
-      path1[depth] = m;
-      step(depth, m);
-      p1(twistMove[tw * 18 + m], flipMove[fl * 18 + m], sliceMove[sl * 18 + m], depth + 1, togo - 1, f);
-      if (aborted) return;
-    }
+  const ab = tw * 18, bb = fl * 18, cb = sl * 18;
+  const al = ALLOW[last + 1], an = ALLOWN[last + 1];
+  for (let k = 0; k < an; k++) {
+    const m = al[k];
+    path1[depth] = m;
+    p1(twistMove[ab + m], flipMove[bb + m], sliceMove[cb + m], depth + 1, togo - 1, MFACE[m]);
+    if (aborted) return;
   }
 }
 /**
@@ -469,4 +484,5 @@ export function solveViews(cube, budget, views) {
 }
 
 export function initTables() { build(); }
-export function lastStats() { return { nodes, nP1, nP2, nLeaf }; }
+export const stats = () => ({ nodes, nP1, nP2, nLeaf });
+export const setBudgetClean = () => { };
