@@ -1,11 +1,11 @@
 // rubiks-cube-solver-01: a two-phase (Kociemba) solver.
 //
-// Two views of every cube are solved: the cube itself, then its inverse -- a solution of the inverse, reversed and
-// inverted, solves the cube -- with the second view bounded just under the first view's answer, so it only reports
-// something strictly shorter. Every candidate is replayed on the cubie model before it is written, and a cheap
-// fallback pass guarantees an answer even if both views come up empty.
+// Every cube is solved twice over: once as it is, and once through its inverse (a solution of the inverse, reversed
+// and inverted, solves the cube), with the second view bounded just under the first view's answer so it only reports
+// something strictly shorter. Both candidates are replayed on the cubie model before either can be written, and a
+// cheap fallback pass guarantees an answer even if both views come up empty.
 //
-// The search counts nodes, never the clock, so two executions write the same bytes.
+// The work is counted in search nodes, never by the clock, so the two executions write the same bytes.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseFacelets, solveViews, solveAny, simplify, moveName, applyToCube, isSolved } from './solver.mjs';
@@ -13,7 +13,7 @@ import { parseFacelets, solveViews, solveAny, simplify, moveName, applyToCube, i
 const I = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const O = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 /** Node budget of each view, per instance. */
-const VIEW_BUDGET = 18000000;
+const VIEW_BUDGET = 12000000;
 
 for (const id of readdirSync(I).sort()) {
   const cube = parseFacelets(readFileSync(join(I, id, 'cube.txt'), 'utf8'));

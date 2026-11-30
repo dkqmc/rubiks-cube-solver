@@ -206,7 +206,7 @@ for (let d = 0; d <= 48; d++) { SCP.push(new Int8Array(8)); SCO.push(new Int8Arr
 
 const path1 = new Int8Array(16);
 const path2 = new Int8Array(24);
-let nodes = 0, sliceUsed = 0, sliceCap = 0, globalCap = 0, aborted = false;
+let nodes = 0, sliceUsed = 0, sliceCap = 0, globalCap = 0, aborted = false, nP1 = 0, nP2 = 0, nLeaf = 0;
 let rootT = 0, rootF = 0, rootS = 0;
 let bestPath = null;
 let bestLen = 99;
@@ -221,7 +221,7 @@ function outOfBudget() {
 function phase2(cpV, epV, spV, lo, hi) {
   const dfs = (a, b, c, d, last) => {
     if (outOfBudget()) return false;
-    sliceUsed++; nodes++;
+    sliceUsed++; nodes++; nP2++;
     const hc = prCS[a * 24 + c], he = prES[b * 24 + c];
     if ((hc > he ? hc : he) > d) return false;
     if (d === 0) return a === 0 && b === 0 && c === 0;
@@ -247,6 +247,7 @@ function phase2(cpV, epV, spV, lo, hi) {
 }
 
 function atG1(depth) {
+  nLeaf++;
   const cp = SCP[depth], ep = SEP[depth];
   const cpV = permRank(cp, 8);
   const epV = permRank([ep[0], ep[1], ep[2], ep[3], ep[4], ep[5], ep[6], ep[7]], 8);
@@ -272,7 +273,7 @@ function step(depth, m) {
 
 function p1(tw, fl, sl, depth, togo, last) {
   if (outOfBudget()) return;
-  nodes++;
+  nodes++; nP1++;
   if (togo === 0) {
     if (tw === 0 && fl === 0 && sl === 0) atG1(depth);
     return;
@@ -291,7 +292,6 @@ function p1(tw, fl, sl, depth, togo, last) {
     }
   }
 }
-
 /**
  * Kociemba's improve loop: walk the phase-1 tree once per depth, and every G1 leaf is closed with a phase-2 search
  * bounded by (best so far - 1), so each solution found is strictly shorter than the last. Node-budgeted, never timed.
@@ -300,7 +300,7 @@ export function searchOne(cube, budget, maxD1, bound) {
   build();
   SCP[0].set(cube.cp); SCO[0].set(cube.co); SEP[0].set(cube.ep); SEO[0].set(cube.eo);
   rootT = twistOf(cube.co); rootF = flipOf(cube.eo); rootS = sliceOf(cube.ep);
-  nodes = 0; aborted = false; bestPath = null; bestLen = (bound === undefined ? 99 : bound + 1);
+  nodes = 0; nP1 = 0; nP2 = 0; nLeaf = 0; aborted = false; bestPath = null; bestLen = (bound === undefined ? 99 : bound + 1);
   globalCap = budget === undefined ? 3000000 : budget;
   sliceCap = 1e15;
   const D1 = maxD1 === undefined ? 13 : maxD1;
@@ -467,3 +467,6 @@ export function solveViews(cube, budget, views) {
   }
   return best;
 }
+
+export function initTables() { build(); }
+export function lastStats() { return { nodes, nP1, nP2, nLeaf }; }
