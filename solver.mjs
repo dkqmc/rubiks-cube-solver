@@ -297,14 +297,25 @@ function p1(tw, fl, sl, depth, togo, last) {
     return;
   }
   if (depth + 1 >= bestLen) return;
-  let h = prTS[tw * 495 + sl];
-  const hf = prFS[fl * 495 + sl];
-  if (hf > h) h = hf;
-  const htf = prTF[tw * 2048 + fl];
-  if (htf > h) h = htf;
-  if (h > togo) return;
+  // Three pruning probes, each an early return so the common cut costs one load.
+  if (prTS[tw * 495 + sl] > togo) return;
+  if (prFS[fl * 495 + sl] > togo) return;
+  if (prTF[tw * 2048 + fl] > togo) return;
   const ab = tw * 18, bb = fl * 18, cb = sl * 18;
   const al = ALLOW[last + 1], an = ALLOWN[last + 1];
+  if (togo === 1) {
+    // Last ply: a leaf is a G1 state, so test the three coordinates instead of recursing.
+    for (let k = 0; k < an; k++) {
+      const m = al[k];
+      if (twistMove[ab + m] !== 0) continue;
+      if (flipMove[bb + m] !== 0) continue;
+      if (sliceMove[cb + m] !== 0) continue;
+      path1[depth] = m;
+      atG1(depth + 1);
+      if (aborted) return;
+    }
+    return;
+  }
   for (let k = 0; k < an; k++) {
     const m = al[k];
     path1[depth] = m;
